@@ -1,25 +1,26 @@
-# 환경 변수 / 시크릿
-/.env
+# 환경 변수 / 시크릿 (하위 폴더 포함)
+.env
 .env.*
 !.env.example
 
 # 리소스 (대용량/개인 데이터)
-/resource/
-/.data/
+resource/
+.data/
 
 # IDE - JetBrains
-/.idea/
+.idea/
 *.iml
 *.iws
 out/
 
 # IDE - VSCode
-/.vscode/
+.vscode/
 
 # 가상환경
-/.venv/
+.venv/
 venv/
 env/
+
 
 # Python 바이트코드 / 캐시
 __pycache__/

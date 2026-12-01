@@ -2,6 +2,10 @@
 
 위스키 병 이미지를 업로드하면 GPT Vision으로 라벨을 분석하고, 제품 식별 결과와 단계별 처리 시간을 보여주는 FastAPI 기반 파일럿입니다.
 
+저장소는 구현별 폴더로 나뉩니다.
+
+- `python/`: 현재 동작하는 FastAPI 구현과 웹 UI입니다. 아래 실행·Docker·테스트 명령은 모두 `python/`에서 실행합니다.
+
 ## 주요 기능
 
 - 이미지 업로드 기반 위스키 라벨 분석
@@ -17,10 +21,11 @@
 Python 3.12 이상과 `uv`가 필요합니다.
 
 ```bash
+cd python
 uv sync
 ```
 
-프로젝트 루트에 `.env` 파일을 만들고 API 키를 설정합니다.
+`python/` 폴더에 `.env` 파일을 만들고 API 키를 설정합니다.
 
 ```bash
 GPT_API_KEY=your_api_key_here
@@ -52,9 +57,10 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
 
 ## Docker 실행
 
-이미지는 코드와 의존성만 포함하고, API 키와 저장 경로는 실행 시 `.env`로 주입합니다.
+이미지는 코드와 의존성만 포함하고, API 키와 저장 경로는 실행 시 `.env`로 주입합니다. Docker 빌드 컨텍스트는 `python/`입니다.
 
 ```bash
+cd python
 cp .env.example .env
 ```
 
@@ -105,7 +111,7 @@ docker run --rm \
 }
 ```
 
-실제 `result` 필드는 [ai/response_schema.json](ai/response_schema.json)을 따릅니다.
+실제 `result` 필드는 [python/ai/response_schema.json](python/ai/response_schema.json)을 따릅니다.
 
 ### `POST /api/analyze/stream`
 
@@ -142,43 +148,48 @@ docker run --rm \
 
 ```text
 .
-├── ai/
-│   ├── prompt.txt
-│   └── response_schema.json
-├── app/
-│   ├── api/
-│   ├── db/
-│   ├── images/
-│   ├── repositories/
-│   ├── services/
-│   ├── storage/
-│   ├── static/
-│   │   ├── css/
-│   │   ├── fonts/
-│   │   └── js/
-│   ├── templates/
-│   ├── main.py
-│   └── schemas.py
-├── analysis.py
-├── config.py
-├── gpt_client.py
-├── main.py
-└── tests/
+├── adr/
+└── python/
+    ├── ai/
+    │   ├── prompt.txt
+    │   └── response_schema.json
+    ├── app/
+    │   ├── api/
+    │   ├── db/
+    │   ├── images/
+    │   ├── repositories/
+    │   ├── services/
+    │   ├── storage/
+    │   ├── static/
+    │   │   ├── css/
+    │   │   ├── fonts/
+    │   │   └── js/
+    │   ├── templates/
+    │   ├── main.py
+    │   └── schemas.py
+    ├── tests/
+    ├── analysis.py
+    ├── config.py
+    ├── gpt_client.py
+    ├── image-preprocess.html
+    ├── main.py
+    ├── pyproject.toml
+    └── Dockerfile
 ```
 
 ## 주요 파일
 
-- [main.py](main.py): 로깅 설정 후 Uvicorn 서버 실행
-- [app/main.py](app/main.py): FastAPI 앱 생성, 정적 파일과 API 라우터 등록
-- [app/api/routes.py](app/api/routes.py): `/api/analyze`, `/api/files` 엔드포인트
-- [app/services/analyzer.py](app/services/analyzer.py): 업로드 파일 임시 저장, 분석 실행, 디버그 단계 기록
-- [app/services/file_ingestion.py](app/services/file_ingestion.py): 이미지 저장, 전처리, DB row 생성
-- [app/images/preprocess.py](app/images/preprocess.py): Pillow 기반 이미지 전처리
-- [app/storage/object_store.py](app/storage/object_store.py): PyFilesystem2 기반 object 저장소
-- [app/db/models.py](app/db/models.py): SQLite `files` 테이블 모델
-- [analysis.py](analysis.py): GPT Vision 호출과 Structured Outputs 파싱
-- [ai/prompt.txt](ai/prompt.txt): 라벨 분석 프롬프트
-- [ai/response_schema.json](ai/response_schema.json): 분석 결과 JSON 스키마
+- [python/main.py](python/main.py): 로깅 설정 후 Uvicorn 서버 실행
+- [python/app/main.py](python/app/main.py): FastAPI 앱 생성, 정적 파일과 API 라우터 등록
+- [python/app/api/routes.py](python/app/api/routes.py): `/api/analyze`, `/api/files` 엔드포인트
+- [python/app/services/analyzer.py](python/app/services/analyzer.py): 업로드 파일 임시 저장, 분석 실행, 디버그 단계 기록
+- [python/app/services/file_ingestion.py](python/app/services/file_ingestion.py): 이미지 저장, 전처리, DB row 생성
+- [python/app/images/preprocess.py](python/app/images/preprocess.py): Pillow 기반 이미지 전처리
+- [python/app/storage/object_store.py](python/app/storage/object_store.py): PyFilesystem2 기반 object 저장소
+- [python/app/db/models.py](python/app/db/models.py): SQLite `files` 테이블 모델
+- [python/analysis.py](python/analysis.py): GPT Vision 호출과 Structured Outputs 파싱
+- [python/ai/prompt.txt](python/ai/prompt.txt): 라벨 분석 프롬프트
+- [python/ai/response_schema.json](python/ai/response_schema.json): 분석 결과 JSON 스키마
 
 ## 리소스 관리
 
@@ -192,11 +203,11 @@ resource/
 └── output/
 ```
 
-UI에서 사용하는 폰트는 `app/static/fonts/`에 포함되어 있으며, CDN을 사용하지 않습니다.
+UI에서 사용하는 폰트는 `python/app/static/fonts/`에 포함되어 있으며, CDN을 사용하지 않습니다.
 
 ## 로컬 저장소
 
-기본 저장 위치는 프로젝트 루트의 `.data/`입니다.
+기본 저장 위치는 앱을 실행한 디렉터리의 `.data/`입니다. 안내한 대로 `python/`에서 실행하면 `python/.data/`에 저장합니다.
 
 ```text
 .data/
@@ -217,6 +228,7 @@ VISION_DATA_DIR=/data
 ## 테스트
 
 ```bash
+cd python
 uv run python -m unittest discover -s tests
 ```
 

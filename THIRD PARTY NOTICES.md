@@ -6,9 +6,9 @@
 
 ## D2Coding 1.3.2
 
-- 파일: `app/static/fonts/D2Coding-Ver1.3.2-20180524.ttf`, `app/static/fonts/D2CodingBold-Ver1.3.2-20180524.ttf`
+- 파일: `python/app/static/fonts/D2Coding-Ver1.3.2-20180524.ttf`, `python/app/static/fonts/D2CodingBold-Ver1.3.2-20180524.ttf`
 - 원본: [NAVER D2Coding 1.3.2 배포본](https://github.com/naver/d2-coding-font/releases/tag/VER1.3.2)
-- 원본 라이선스 전문: [D2Coding LICENSE.txt](app/static/fonts/D2Coding%20LICENSE.txt)
+- 원본 라이선스 전문: [D2Coding LICENSE.txt](python/app/static/fonts/D2Coding%20LICENSE.txt)
 - 라이선스 출처: [공식 저장소 OFL.txt](https://github.com/naver/d2-coding-font/blob/master/OFL.txt)
 
 공식 라이선스의 저작권자는 NAVER Corporation이며 Reserved Font Name은 D2Coding과 D2Coding-Bold다.
@@ -18,9 +18,9 @@
 
 ## Pretendard
 
-- 파일: `app/static/fonts/PretendardVariable.woff2`
+- 파일: `python/app/static/fonts/PretendardVariable.woff2`
 - 원본: [Pretendard 공식 저장소](https://github.com/orioncactus/pretendard)
-- 원본 라이선스 전문: [Pretendard LICENSE.txt](app/static/fonts/Pretendard%20LICENSE.txt)
+- 원본 라이선스 전문: [Pretendard LICENSE.txt](python/app/static/fonts/Pretendard%20LICENSE.txt)
 - 라이선스 출처: [공식 배포 디렉터리 LICENSE.txt](https://github.com/orioncactus/pretendard/blob/main/packages/pretendard/dist/LICENSE.txt)
 
 공식 라이선스에 포함된 Kil Hyung-jin, Adobe, The Inter Project Authors, The M+ FONTS Project Authors의 저작권 고지와 Reserved Font Name을 전문에 보존한다.
