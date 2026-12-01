@@ -5,6 +5,7 @@
 저장소는 구현별 폴더로 나뉩니다.
 
 - `python/`: 현재 동작하는 FastAPI 구현과 웹 UI입니다. 아래 실행·Docker·테스트 명령은 모두 `python/`에서 실행합니다.
+- `springboot/`: Spring Boot로 옮기기 위해 초기화한 Gradle 프로젝트입니다. 아직 기능이 없습니다.
 
 ## 주요 기능
 
@@ -149,32 +150,38 @@ docker run --rm \
 ```text
 .
 ├── adr/
-└── python/
-    ├── ai/
-    │   ├── prompt.txt
-    │   └── response_schema.json
-    ├── app/
-    │   ├── api/
-    │   ├── db/
-    │   ├── images/
-    │   ├── repositories/
-    │   ├── services/
-    │   ├── storage/
-    │   ├── static/
-    │   │   ├── css/
-    │   │   ├── fonts/
-    │   │   └── js/
-    │   ├── templates/
-    │   ├── main.py
-    │   └── schemas.py
-    ├── tests/
-    ├── analysis.py
-    ├── config.py
-    ├── gpt_client.py
-    ├── image-preprocess.html
-    ├── main.py
-    ├── pyproject.toml
-    └── Dockerfile
+├── python/
+│   ├── ai/
+│   │   ├── prompt.txt
+│   │   └── response_schema.json
+│   ├── app/
+│   │   ├── api/
+│   │   ├── db/
+│   │   ├── images/
+│   │   ├── repositories/
+│   │   ├── services/
+│   │   ├── storage/
+│   │   ├── static/
+│   │   │   ├── css/
+│   │   │   ├── fonts/
+│   │   │   └── js/
+│   │   ├── templates/
+│   │   ├── main.py
+│   │   └── schemas.py
+│   ├── tests/
+│   ├── analysis.py
+│   ├── config.py
+│   ├── gpt_client.py
+│   ├── image-preprocess.html
+│   ├── main.py
+│   ├── pyproject.toml
+│   └── Dockerfile
+└── springboot/
+    ├── gradle/wrapper/
+    ├── src/
+    ├── build.gradle
+    ├── settings.gradle
+    └── gradlew
 ```
 
 ## 주요 파일
@@ -190,6 +197,7 @@ docker run --rm \
 - [python/analysis.py](python/analysis.py): GPT Vision 호출과 Structured Outputs 파싱
 - [python/ai/prompt.txt](python/ai/prompt.txt): 라벨 분석 프롬프트
 - [python/ai/response_schema.json](python/ai/response_schema.json): 분석 결과 JSON 스키마
+- [springboot/build.gradle](springboot/build.gradle): Spring Boot 프로젝트 빌드 설정
 
 ## 리소스 관리
 
@@ -233,3 +241,12 @@ uv run python -m unittest discover -s tests
 ```
 
 테스트는 FastAPI 앱 생성, 정적 폰트 서빙, 이미지 분석 API 응답 구조, 이미지 전처리, SQLite/PyFilesystem2 저장 API를 확인합니다.
+
+## Spring Boot 프로젝트
+
+`springboot/`는 Java 21, Spring Boot 4.2.0, Gradle 9.9.3 Wrapper로 초기화한 프로젝트입니다. 의존성은 Spring MVC와 Thymeleaf만 선언했습니다.
+
+```bash
+cd springboot
+./gradlew build
+```

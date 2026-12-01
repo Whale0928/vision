@@ -1,4 +1,4 @@
-# 환경 변수 / 시크릿 (하위 폴더 포함)
+# 환경 변수 / 시크릿 (python/, springboot/ 하위 포함)
 .env
 .env.*
 !.env.example
@@ -21,6 +21,9 @@ out/
 venv/
 env/
 
+# Gradle
+.gradle/
+.kotlin/
 
 # Python 바이트코드 / 캐시
 __pycache__/
