@@ -1,30 +1,52 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { loadSharedDetail } from './history.js';
+import RecordPhoto from './RecordPhoto.jsx';
+import { labelTitle, loadSharedDetail } from './history.js';
 
 const historyDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 const sourceName = { CAMERA: '카메라', GALLERY: '앨범', SAMPLE: '샘플' };
-const outcomeName = { MATCH: '제품 찾음', CANDIDATES: '제품 후보', NO_MATCH: '일치 없음', FAILED: '분석 실패' };
+const outcomeName = { MATCH: '찾은 제품', CANDIDATES: '제품 후보', NO_MATCH: '일치 없음', FAILED: '분석 실패' };
 const browserSteps = { START: '사진 분석 요청', IMAGE_READY: '전송할 사진 준비', ERROR: '분석 오류' };
+const decisionLabels = {
+  READY: '제품 검색에 쓸 글자가 보여요.',
+  NO_BOTTLE: '주류 병이 보이지 않아요.',
+  UNREADABLE_LABEL: '라벨 글자를 읽기 어려워요.',
+  UNCERTAIN: '사진만으로 판단하기 어려워요.',
+};
 
-function PhotoPreview({ src, alt, className }) {
-  const [failed, setFailed] = useState(false);
+function timeSpent(ms) {
+  return typeof ms === 'number' ? (ms / 1000).toFixed(2) + '초' : '';
+}
 
+function RawData({ title, value }) {
+  if (value == null || value === '') return null;
   return (
-    <div className={className}>
-      {!failed
-        ? <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
-        : <span>미리보기 없음</span>}
+    <div className="record-raw-block">
+      <h3>{title}</h3>
+      <pre tabIndex={0}>{typeof value === 'string' ? value : JSON.stringify(value, null, 2)}</pre>
     </div>
   );
 }
 
-function TextSection({ title, value, className = '' }) {
-  if (value == null || value === '') return null;
+function Stage({ title, ms, children }) {
   return (
-    <section className={'history-section ' + className}>
-      <h2>{title}</h2>
-      <pre tabIndex={0}>{typeof value === 'string' ? value : JSON.stringify(value, null, 2)}</pre>
+    <section className="record-stage">
+      <header className="record-stage-heading"><h2>{title}</h2>{timeSpent(ms) && <span>{timeSpent(ms)}</span>}</header>
+      {children}
     </section>
+  );
+}
+
+function Fold({ title, children }) {
+  return <details className="record-fold"><summary>{title}</summary><div className="record-fold-body">{children}</div></details>;
+}
+
+function ProductLinks({ products }) {
+  return (
+    <ul className="history-product-links">
+      {products.map((product) => (
+        <li key={product.productUrl}><a href={product.productUrl} target="_blank" rel="noreferrer">{product.product}<span aria-hidden="true">↗</span></a></li>
+      ))}
+    </ul>
   );
 }
 
@@ -32,12 +54,30 @@ function Detail({ record, back, onDelete }) {
   const heading = useRef(null);
   const [deleting, setDeleting] = useState(false);
   useEffect(() => { heading.current?.focus(); }, [record.id]);
-  const { request, response, search, steps } = record.workflow ?? {};
-  const { output, ...metadata } = response ?? {};
+  const { request, response, search, decision } = record.workflow ?? {};
+  const steps = record.workflow?.steps ?? [];
+  const { output, parsedLabel: label, ...metadata } = response ?? {};
   const { prompt, ...requestMetadata } = request ?? {};
+  const vision = steps.findLast((step) => step.kind === 'VISION')?.data;
+  const catalog = steps.findLast((step) => step.kind === 'CATALOG')?.data;
+  const name = labelTitle(label);
+  const result = record.products ?? [];
+  const labelOutcome = label?.bottle === false ? '사진에 주류 병이 보이지 않아요.'
+    : label?.labelLegible === false ? '제품을 찾을 수 있는 라벨 글자를 읽지 못했어요.'
+      : name || '라벨에서 읽은 제품 이름이 없어요.';
+  const catalogOutcome = result.length ? '제품 '+ result.length + '개를 찾았어요.'
+    : catalog?.outcome === 'FAILED' ? '보틀노트 제품을 조회하지 못했어요.'
+      : catalog?.outcome === 'NO_MATCH' ? '읽은 라벨과 일치하는 제품이 없어요.'
+        : '제품을 검색할 단서가 부족했어요.';
+  let headingText = outcomeName[record.status] || '검색 결과';
+  if (record.status === 'MATCH') headingText = result[0]?.product || headingText;
+  if (record.status === 'CANDIDATES' && result.length) headingText = '제품 후보 ' + result.length + '개';
+  if (record.registrationAvailable) headingText = '일치하는 제품 없음';
+  else if (record.status === 'NO_MATCH' && label?.bottle === false) headingText = '주류 병이 보이지 않아요';
+  else if (record.status === 'NO_MATCH' && label?.labelLegible === false) headingText = '라벨 글자를 읽기 어려워요';
 
   async function remove() {
-    if (!window.confirm('같은 데모에 접속한 모든 사람의 히스토리에서 이 사진과 분석 기록을 삭제할까요?')) return;
+    if (!window.confirm('공유 검색 히스토리에서 이 사진과 분석 기록을 삭제할까요?')) return;
     setDeleting(true);
     try {
       await onDelete(record);
@@ -52,46 +92,62 @@ function Detail({ record, back, onDelete }) {
         <button type="button" className="history-back" onClick={back}><span aria-hidden="true">‹</span> 목록으로</button>
         <button type="button" className="history-delete" disabled={deleting} onClick={remove}>기록 삭제</button>
       </div>
-      <header className="intro history-detail-heading">
-        <h1 ref={heading} tabIndex={-1}>분석 상세</h1>
-        <time dateTime={record.date}>{historyDate.format(new Date(record.date))}</time>
-      </header>
+      <div className="record-overview">
+        <RecordPhoto src={record.photoUrl} alt="분석에 사용한 사진" className="history-photo" />
+        <header className="record-heading">
+          <p className="record-status">검색 상세</p>
+          <h1 ref={heading} tabIndex={-1}>{headingText}</h1>
+          {!result.length && name && <p className="record-identity">{name}</p>}
+          <dl className="record-facts">
+            <div><dt>촬영 출처</dt><dd>{sourceName[record.source] ?? record.source}</dd></div>
+            <div><dt>검색 시각</dt><dd><time dateTime={record.date}>{historyDate.format(new Date(record.date))}</time></dd></div>
+            {timeSpent(record.durationMs) && <div><dt>전체 시간</dt><dd>{timeSpent(record.durationMs)}</dd></div>}
+          </dl>
+          {result.length > 0 && <ProductLinks products={result} />}
+          {record.error && <p className="error" role="note">{record.error}</p>}
+        </header>
+      </div>
 
-      <section className="history-section">
-        <h2>분석에 사용한 사진</h2>
-        <PhotoPreview src={record.photoUrl} alt="분석에 사용한 사진" className="history-photo" />
-      </section>
-
-      {!!record.products.length && (
-        <details className="history-section history-fold">
-          <summary>제품 결과 {record.products.length}개</summary>
-          <ul className="history-product-links">
-            {record.products.map((product) => (
-              <li key={product.productUrl}><a href={product.productUrl} target="_blank" rel="noreferrer">{product.product}<span aria-hidden="true">↗</span></a></li>
+      <div className="record-stages">
+        {decision && <Stage title="사진 적합성" ms={decision.elapsedMs}>
+          <p>{decisionLabels[decision.choice] ?? '사진 적합성을 확인하지 못했어요.'}</p>
+          <p className="record-meta">Decisions{decision.model && ' / ' + decision.model} · 참고 판정</p>
+          <Fold title="Decisions 요청과 응답"><RawData title="판정 데이터" value={decision} /></Fold>
+        </Stage>}
+        {(request || response || vision) && <Stage title="라벨 판독" ms={vision?.elapsedMs}>
+          <p>{response ? labelOutcome : '라벨 판독 응답을 받지 못했어요.'}</p>
+          {(response?.model || request?.model) && <p className="record-meta">{response?.model || request.model}</p>}
+          {label?.englishName && label.englishName !== name && <p className="record-meta">{label.englishName}</p>}
+          {label?.visibleText && <div className="record-read-text"><h3>라벨에서 읽은 글자</h3><p>{label.visibleText}</p></div>}
+          <Fold title="판독 요청과 응답">
+            <RawData title="요청 프롬프트" value={prompt} />
+            {request && <RawData title="요청 설정" value={requestMetadata} />}
+            <RawData title="응답 원문" value={output} />
+            {response && <RawData title="응답 상세" value={{ ...metadata, parsedLabel: label }} />}
+          </Fold>
+        </Stage>}
+        {(search || catalog || label?.labelLegible === false || label?.bottle === false) && <Stage title="제품 검색" ms={catalog?.dbMs}>
+          <p>{catalogOutcome}</p>
+          {!!search?.queryTerms?.length && <ul className="record-terms" aria-label="검색어">
+            {search.queryTerms.map((term) => <li key={term}>{term}</li>)}
+          </ul>}
+          {(search || catalog) && <Fold title="제품 검색 데이터">
+            <RawData title="검색 조건" value={search} />
+            <RawData title="DB 조회 결과" value={catalog} />
+          </Fold>}
+        </Stage>}
+        <Fold title="실행 로그">
+          <ol className="history-steps">
+            {record.events?.map((event, index) => (
+              <li key={index}><span>{browserSteps[event.phase] ?? event.phase}</span><small>{event.elapsedMs} ms</small></li>
             ))}
-          </ul>
-        </details>
-      )}
-
-      <section className="history-section">
-        <h2>처리 로그</h2>
-        <p className="history-run-meta">{sourceName[record.source]} · {outcomeName[record.status]} · {(record.durationMs / 1000).toFixed(2)} sec</p>
-        <ol className="history-steps">
-          {record.events?.map((event, index) => (
-            <li key={index}><span>{browserSteps[event.phase] ?? event.phase}</span><small>{event.elapsedMs} ms</small></li>
-          ))}
-          {steps?.map((entry, index) => (
-            <li key={'server-' + index}><span>{entry.message}</span></li>
-          ))}
-        </ol>
-        {record.error && <p className="error" role="note">{record.error}</p>}
-      </section>
-      <TextSection title="요청 프롬프트" value={prompt} />
-      <TextSection title="OpenAI 응답 원문" value={output} />
-      {response && <TextSection title="응답 상세" value={metadata} />}
-      {request && <TextSection title="요청 설정" value={requestMetadata} />}
-      <TextSection title="제품 조회 데이터" value={search} />
-      <TextSection title="실행 데이터" value={{ runId: record.id, summary: record.run, browser: record.events, server: steps, httpStatus: record.httpStatus, match: record.match }} />
+            {steps.map((entry, index) => (
+              <li key={'server-' + index}><span>{entry.message}</span></li>
+            ))}
+          </ol>
+          <RawData title="실행 데이터" value={{ runId: record.id, summary: record.run, browser: record.events, server: steps, httpStatus: record.httpStatus, match: record.match }} />
+        </Fold>
+      </div>
     </>
   );
 }
@@ -146,7 +202,7 @@ export default function History({ records, selected, onSelect, onDelete, sharedB
           {records.map((record) => (
             <li key={record.id}>
               <button type="button" className="history-row" onClick={() => onSelect(record.id)}>
-                <PhotoPreview src={record.photoUrl} alt="" className="history-thumb" />
+                <RecordPhoto src={record.photoUrl} alt="" className="history-thumb" />
                 <span className="history-row-copy">
                   <strong>{record.products[0]?.product ?? outcomeName[record.status] ?? '사진 분석'}</strong>
                   <span>

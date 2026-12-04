@@ -17,6 +17,7 @@ export async function loadSharedDetail(base, id, signal) {
     durationMs: browser?.run?.durationMs ?? summary.durationMs,
     match: analysis.match,
     workflow: analysis.workflow,
+    registrationAvailable: analysis.registrationAvailable,
     httpStatus: analysis.status,
     error: analysis.error,
     run: browser?.run,
@@ -26,4 +27,21 @@ export async function loadSharedDetail(base, id, signal) {
 
 export function deleteSharedHistory(base, id) {
   return historyRequest(`${base}/${id}`, { method: 'DELETE' });
+}
+
+export async function loadRegistrationRequests(base, id, signal) {
+  if (id) {
+    const record = await historyRequest(`${base}/${id}`, { signal });
+    return { ...record, photoUrl: `${base}/${record.id}/photo` };
+  }
+  const records = await historyRequest(base, { signal });
+  return records.map((record) => ({ ...record, photoUrl: `${base}/${record.id}/photo` }));
+}
+
+export function saveRegistrationRequest(base, id) {
+  return historyRequest(`${base}/${id}`, { method: 'PUT' });
+}
+
+export function labelTitle(label) {
+  return label?.koreanName?.trim() || label?.englishName?.trim() || '';
 }

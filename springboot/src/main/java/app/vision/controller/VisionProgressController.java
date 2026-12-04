@@ -27,6 +27,11 @@ class VisionProgressController {
 		for (var entry : diagnostics.latest(null, runId, 24).reversed()) {
 			String outcome = entry.data().path("outcome").asString("");
 			switch (entry.kind()) {
+				case DECISION -> stages.add(switch (outcome) {
+					case "START" -> Stage.CHECKING_PHOTO;
+					case "FAILED" -> Stage.PHOTO_CHECK_FAILED;
+					default -> Stage.PHOTO_CHECKED;
+				});
 				case VISION -> stages.addAll(switch (outcome) {
 					case "START" -> List.of(Stage.READING);
 					case "READ" -> List.of(Stage.READ, Stage.SEARCHING);
@@ -45,5 +50,6 @@ class VisionProgressController {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(stages.stream().distinct().toList());
 	}
 
-	enum Stage { READING, READ, UNREADABLE, ANALYSIS_FAILED, SEARCHING, SEARCHED, SEARCH_FAILED }
+	enum Stage { CHECKING_PHOTO, PHOTO_CHECKED, PHOTO_CHECK_FAILED, READING, READ, UNREADABLE, ANALYSIS_FAILED,
+		SEARCHING, SEARCHED, SEARCH_FAILED }
 }

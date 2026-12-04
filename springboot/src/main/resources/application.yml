@@ -4,6 +4,7 @@ spring:
   ai:
     model:
       chat: ${VISION_CHAT_PROVIDER:none}
+      decision: ${VISION_DECISION_PROVIDER:none}
       embedding: none
       image: none
       moderation: none
@@ -15,8 +16,13 @@ spring:
       chat:
         api: responses
       responses:
-        model: ${VISION_OPENAI_MODEL:gpt-6.1-terra}
+        model: ${VISION_OPENAI_MODEL:gpt-6-luna}
+        reasoning-effort: ${VISION_OPENAI_REASONING_EFFORT:low}
         max-output-tokens: 700
+      decision:
+        model: ${VISION_OPENAI_DECISION_MODEL:gpt-6-luna}
+        timeout: ${VISION_DECISION_TIMEOUT:4s}
+        max-retries: 0
   servlet:
     multipart:
       max-file-size: 4MB

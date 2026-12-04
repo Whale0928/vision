@@ -88,6 +88,6 @@ public class VisionDiagnostics {
 		sqlite.close();
 	}
 
-	public enum Kind { RUN, BROWSER, VISION, CATALOG }
+	public enum Kind { RUN, BROWSER, DECISION, VISION, CATALOG }
 	public record Entry(Instant receivedAt, UUID runId, Kind kind, String message, JsonNode data) {}
 }

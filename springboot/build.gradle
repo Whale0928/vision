@@ -22,6 +22,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 	implementation platform('org.springframework.ai:spring-ai-bom:2.1.0')
 	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+	implementation 'io.github.valuya:heic-decoder:1.0.2'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'
 

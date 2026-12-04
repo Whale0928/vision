@@ -8,16 +8,16 @@ import java.util.UUID;
 import app.vision.dto.AnalysisResult;
 import app.vision.repository.VisionHistory;
 import app.vision.service.VisionAnalysisService;
+import app.vision.service.VisionPhotoNormalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class VisionImageController {
@@ -25,10 +25,18 @@ class VisionImageController {
 
 	private final VisionAnalysisService analysis;
 	private final VisionHistory history;
+	private final VisionPhotoNormalizer photos;
 
-	VisionImageController(VisionAnalysisService analysis, VisionHistory history) {
+	VisionImageController(VisionAnalysisService analysis, VisionHistory history, VisionPhotoNormalizer photos) {
 		this.analysis = analysis;
 		this.history = history;
+		this.photos = photos;
+	}
+
+	@PostMapping(path = "/vision/photo-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	ResponseEntity<byte[]> preview(@RequestParam MultipartFile photo) throws IOException {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG)
+			.body(photos.normalize(photo.getBytes()));
 	}
 
 	@PostMapping(path = "/vision/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -36,10 +44,7 @@ class VisionImageController {
 		@RequestParam(defaultValue = "GALLERY") VisionRunLogController.Source source) throws IOException, SQLException {
 		var started = Instant.now();
 		long timer = System.nanoTime();
-		byte[] image = photo.getBytes();
-		if (image.length < 4 || image[0] != (byte) 0xFF || image[1] != (byte) 0xD8 || image[2] != (byte) 0xFF) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A JPEG photo is required");
-		}
+		byte[] image = photos.normalize(photo.getBytes());
 		var result = analysis.findProduct(runId, image);
 		boolean saved = true;
 		try {

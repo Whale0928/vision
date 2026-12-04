@@ -9,8 +9,9 @@ springboot = Path(__file__).resolve().parent
 environment = os.environ.copy()
 local = dotenv_values(springboot.parent / ".env")
 for key in (
-    "GPT_API_KEY", "OPENAI_API_KEY", "VISION_OPENAI_MODEL",
     "VISION_CATALOG_JDBC_URL", "VISION_CATALOG_USERNAME", "VISION_CATALOG_PASSWORD",
+    "GPT_API_KEY", "OPENAI_API_KEY", "VISION_OPENAI_MODEL", "VISION_OPENAI_REASONING_EFFORT",
+    "VISION_DECISION_PROVIDER", "VISION_OPENAI_DECISION_MODEL", "VISION_DECISION_TIMEOUT",
 ):
     if local.get(key):
         environment.setdefault(key, local[key])
@@ -19,8 +20,10 @@ if environment.get("GPT_API_KEY") or environment.get("OPENAI_API_KEY"):
 
 os.chdir(springboot)
 if sys.argv[1:2] == ["--docker"]:
+    if environment.get("GPT_API_KEY") or environment.get("OPENAI_API_KEY"):
+        environment.setdefault("VISION_DECISION_PROVIDER", "openai")
     preview = dotenv_values(springboot / ".data/docker-preview.env")
-    for key in ("SERVER_SERVLET_CONTEXT_PATH", "VISION_DIAGNOSTICS_VIEW_TOKEN", "VISION_HTTP_PORT"):
+    for key in ("SERVER_SERVLET_CONTEXT_PATH", "VISION_DIAGNOSTICS_VIEW_TOKEN", "VISION_HTTP_PORT", "VISION_DOCKER_DATA_DIR"):
         if preview.get(key):
             environment.setdefault(key, preview[key])
     data = Path(environment.get("VISION_DOCKER_DATA_DIR", ".data/docker")).resolve()
@@ -31,4 +34,5 @@ if sys.argv[1:2] == ["--docker"]:
     os.execvpe("docker", ["docker", "compose", *sys.argv[2:]], environment)
 
 java = str(Path(environment["JAVA_HOME"]) / "bin/java") if environment.get("JAVA_HOME") else "java"
-os.execvpe(java, [java, "-jar", "build/libs/vision-0.0.1.jar", "--server.address=127.0.0.1", *sys.argv[1:]], environment)
+jar = environment.get("VISION_DEV_JAR", "build/libs/vision-0.0.1.jar")
+os.execvpe(java, [java, "-jar", jar, "--server.address=127.0.0.1", *sys.argv[1:]], environment)

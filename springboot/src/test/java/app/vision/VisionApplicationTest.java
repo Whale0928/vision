@@ -1,10 +1,12 @@
 package app.vision;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,6 +30,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = {
 	"vision.diagnostics.view-token=vision-diagnostics-test",
@@ -43,6 +46,8 @@ class VisionApplicationTest {
 	VisionDiagnostics diagnostics;
 	@Autowired
 	VisionHistory history;
+	@Autowired
+	JsonMapper json;
 
 	@Test
 	@DisplayName("애플리케이션 컨텍스트를 띄울 때 오류 없이 기동한다")
@@ -57,7 +62,9 @@ class VisionApplicationTest {
 			.andExpect(content().string(containsString("data-asset-base=\"/vision-assets/\"")))
 			.andExpect(content().string(containsString("data-run-log=\"/vision/runs\"")))
 			.andExpect(content().string(containsString("data-analyze=\"/vision/analyze\"")))
+			.andExpect(content().string(containsString("data-photo-preview=\"/vision/photo-preview\"")))
 			.andExpect(content().string(containsString("data-history=\"/vision/history\"")))
+			.andExpect(content().string(containsString("data-registration=\"/vision/registration-requests\"")))
 			.andExpect(content().string(containsString("/vision-assets/assets/vision.js")))
 			.andExpect(content().string(containsString("/vision-assets/assets/vision.css")));
 
@@ -82,6 +89,7 @@ class VisionApplicationTest {
 		mvc.perform(multipart("/vision/analyze").file(photo).param("runId", runId))
 			.andExpect(status().isServiceUnavailable())
 			.andExpect(jsonPath("$.workflow.runId").value(runId))
+			.andExpect(jsonPath("$.workflow.decision").doesNotExist())
 			.andExpect(jsonPath("$.workflow.request").doesNotExist())
 			.andExpect(jsonPath("$.match.products.length()").value(0))
 			.andExpect(jsonPath("$.error").value(containsString("Vision 설정")));
@@ -137,7 +145,7 @@ class VisionApplicationTest {
 		var response = new AnalysisResult.Response("test-response", "test-model", "completed", null, null,
 			new AnalysisResult.Usage(100, 20, 120), "판독 응답 원문", new BottleLabel(true, true, "Sample", "샘플", "SAMPLE"));
 		var search = new AnalysisResult.Search("Sample", List.of("sample"), List.of("sample"));
-		var workflow = new AnalysisResult.Workflow(id, request, response, search, List.of());
+		var workflow = new AnalysisResult.Workflow(id, request, response, search, List.of(), null);
 		history.save(id, Instant.now(), "GALLERY", 120, new byte[] {-1, -40, -1, 1},
 			new AnalysisResult(200, match, workflow, null));
 
@@ -148,6 +156,76 @@ class VisionApplicationTest {
 			.andExpect(jsonPath("$.analysis.workflow.request.prompt").value("라벨을 읽어 주세요."))
 			.andExpect(jsonPath("$.analysis.workflow.response.output").value("판독 응답 원문"))
 			.andExpect(jsonPath("$.analysis.workflow.search.query").value("Sample"));
+		mvc.perform(put("/vision/registration-requests/{id}", id)).andExpect(status().isConflict());
+	}
+
+	@Test
+	void 등록_요청은_같은_검색에_한_건만_남고_검색을_삭제해도_사진을_읽을_수_있다() throws Exception {
+		var id = UUID.randomUUID();
+		byte[] jpeg = {-1, -40, -1, 1};
+		var label = new BottleLabel(true, true, "New Whisky", "새 위스키", "NEW WHISKY");
+		var response = new AnalysisResult.Response("test-response", "test-model", "completed", null, null, null, "{}", label);
+		var step = new VisionDiagnostics.Entry(Instant.now(), id, VisionDiagnostics.Kind.CATALOG, "일치 없음",
+			json.createObjectNode().put("outcome", "NO_MATCH"));
+		var workflow = new AnalysisResult.Workflow(id, null, response, null, List.of(step), null);
+		history.save(id, Instant.now(), "GALLERY", 120, jpeg, new AnalysisResult(200, new ProductMatch(false, List.of()), workflow, null));
+
+		mvc.perform(get("/vision/history/{id}", id)).andExpect(jsonPath("$.analysis.registrationAvailable").value(true));
+		mvc.perform(get("/vision/registration-requests/{id}", id)).andExpect(status().isNotFound());
+		var first = mvc.perform(put("/vision/registration-requests/{id}", id))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.label.englishName").value("New Whisky"))
+			.andReturn().getResponse().getContentAsString();
+		mvc.perform(put("/vision/registration-requests/{id}", id)).andExpect(content().json(first));
+		mvc.perform(get("/vision/registration-requests"))
+			.andExpect(jsonPath("$[?(@.id == '%s')]", id).value(hasSize(1)));
+
+		mvc.perform(delete("/vision/history/{id}", id)).andExpect(status().isNoContent());
+		mvc.perform(get("/vision/history/{id}", id)).andExpect(status().isNotFound());
+		mvc.perform(put("/vision/registration-requests/{id}", id)).andExpect(content().json(first));
+		mvc.perform(get("/vision/registration-requests/{id}", id)).andExpect(content().json(first));
+		mvc.perform(get("/vision/registration-requests/{id}/photo", id))
+			.andExpect(status().isOk())
+			.andExpect(content().contentType(MediaType.IMAGE_JPEG))
+			.andExpect(content().bytes(jpeg));
+	}
+
+	@Test
+	void 제품_후보가_있어도_사용자가_등록을_요청할_수_있다() throws Exception {
+		var id = UUID.randomUUID();
+		var label = new BottleLabel(true, true, "Sample Whisky", "샘플 위스키", "SAMPLE WHISKY");
+		var response = new AnalysisResult.Response("test-response", "test-model", "completed", null, null, null, "{}", label);
+		var step = new VisionDiagnostics.Entry(Instant.now(), id, VisionDiagnostics.Kind.CATALOG, "후보 표시",
+			json.createObjectNode().put("outcome", "CANDIDATES"));
+		var workflow = new AnalysisResult.Workflow(id, null, response, null, List.of(step), null);
+		var match = new ProductMatch(false, List.of(
+			new ProductMatch.ProductLink("후보 1", "https://bottle-note.com/alcohols/123"),
+			new ProductMatch.ProductLink("후보 2", "https://bottle-note.com/alcohols/124")));
+		history.save(id, Instant.now(), "GALLERY", 120, new byte[] {-1, -40, -1, 1}, new AnalysisResult(200, match, workflow, null));
+
+		mvc.perform(get("/vision/history/{id}", id))
+			.andExpect(jsonPath("$.summary.status").value("CANDIDATES"))
+			.andExpect(jsonPath("$.analysis.registrationAvailable").value(true));
+		mvc.perform(put("/vision/registration-requests/{id}", id))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.label.englishName").value("Sample Whisky"));
+		mvc.perform(get("/vision/registration-requests"))
+			.andExpect(jsonPath("$[?(@.id == '%s')]", id).value(hasSize(1)));
+	}
+
+	@Test
+	void 검색하지_못한_사진과_없는_검색은_등록_요청을_받지_않는다() throws Exception {
+		var id = UUID.randomUUID();
+		var label = new BottleLabel(true, false, "", "", "");
+		var response = new AnalysisResult.Response("test-response", "test-model", "completed", null, null, null, "{}", label);
+		var workflow = new AnalysisResult.Workflow(id, null, response, null, List.of(), null);
+		history.save(id, Instant.now(), "GALLERY", 120, new byte[] {-1, -40, -1, 1},
+			new AnalysisResult(200, new ProductMatch(false, List.of()), workflow, null));
+
+		mvc.perform(get("/vision/history/{id}", id)).andExpect(jsonPath("$.analysis.registrationAvailable").value(false));
+		mvc.perform(put("/vision/registration-requests/{id}", id)).andExpect(status().isConflict());
+		mvc.perform(get("/vision/registration-requests/{id}", id)).andExpect(status().isNotFound());
+		mvc.perform(put("/vision/registration-requests/{id}", UUID.randomUUID())).andExpect(status().isNotFound());
 	}
 
 	@Test

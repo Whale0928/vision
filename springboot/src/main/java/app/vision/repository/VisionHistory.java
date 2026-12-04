@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 import app.vision.dto.AnalysisResult;
+import app.vision.dto.BottleLabel;
 import app.vision.dto.ProductMatch.ProductLink;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +43,14 @@ public class VisionHistory {
 					analysis TEXT NOT NULL,
 					photo BLOB NOT NULL,
 					browser_trace TEXT
+				)
+				""");
+			statement.executeUpdate("""
+				CREATE TABLE IF NOT EXISTS registration_requests (
+					run_id TEXT PRIMARY KEY,
+					requested_at_ms INTEGER NOT NULL,
+					label TEXT NOT NULL,
+					photo BLOB NOT NULL
 				)
 				""");
 		} catch (SQLException failure) {
@@ -117,6 +126,62 @@ public class VisionHistory {
 		}
 	}
 
+	public synchronized RegistrationAttempt requestRegistration(UUID id) throws SQLException {
+		var existing = registration(id);
+		if (existing != null) return new RegistrationAttempt(true, existing);
+
+		var detail = detail(id);
+		if (detail == null) return new RegistrationAttempt(false, null);
+		if (!detail.analysis().isRegistrationAvailable()) return new RegistrationAttempt(true, null);
+
+		// Copy the photo into the request so a search history deletion cannot remove its evidence.
+		try (var insert = sqlite.prepareStatement("""
+			INSERT INTO registration_requests (run_id, requested_at_ms, label, photo)
+			SELECT run_id, ?, ?, photo FROM history WHERE run_id = ?
+			ON CONFLICT(run_id) DO NOTHING
+			""")) {
+			insert.setLong(1, Instant.now().toEpochMilli());
+			insert.setString(2, json.writeValueAsString(detail.analysis().workflow().response().parsedLabel()));
+			insert.setString(3, id.toString());
+			insert.executeUpdate();
+		}
+		var stored = registration(id);
+		return new RegistrationAttempt(stored != null, stored);
+	}
+
+	public synchronized List<RegistrationRequest> registrations() throws SQLException {
+		try (var query = sqlite.createStatement();
+			var rows = query.executeQuery("""
+				SELECT run_id, requested_at_ms, label FROM registration_requests ORDER BY requested_at_ms DESC, rowid DESC
+				""")) {
+			List<RegistrationRequest> requests = new ArrayList<>();
+			while (rows.next()) {
+				requests.add(new RegistrationRequest(UUID.fromString(rows.getString(1)), Instant.ofEpochMilli(rows.getLong(2)),
+					json.readValue(rows.getString(3), BottleLabel.class)));
+			}
+			return requests;
+		}
+	}
+
+	public synchronized RegistrationRequest registration(UUID id) throws SQLException {
+		try (var query = sqlite.prepareStatement("SELECT requested_at_ms, label FROM registration_requests WHERE run_id = ?")) {
+			query.setString(1, id.toString());
+			try (var row = query.executeQuery()) {
+				return row.next() ? new RegistrationRequest(id, Instant.ofEpochMilli(row.getLong(1)),
+					json.readValue(row.getString(2), BottleLabel.class)) : null;
+			}
+		}
+	}
+
+	public synchronized byte[] registrationPhoto(UUID id) throws SQLException {
+		try (var query = sqlite.prepareStatement("SELECT photo FROM registration_requests WHERE run_id = ?")) {
+			query.setString(1, id.toString());
+			try (var row = query.executeQuery()) {
+				return row.next() ? row.getBytes(1) : null;
+			}
+		}
+	}
+
 	@PreDestroy
 	synchronized void close() throws SQLException {
 		sqlite.close();
@@ -125,4 +190,6 @@ public class VisionHistory {
 	public record Summary(UUID id, Instant date, String source, String status, long durationMs, List<ProductLink> products) {}
 	public record Detail(Summary summary, AnalysisResult analysis, BrowserTrace browser) {}
 	public record BrowserTrace(JsonNode run, List<JsonNode> events) {}
+	public record RegistrationRequest(UUID id, Instant requestedAt, BottleLabel label) {}
+	public record RegistrationAttempt(boolean analysisExists, RegistrationRequest request) {}
 }
