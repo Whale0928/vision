@@ -1,3 +1,24 @@
 spring:
   application:
     name: vision
+  ai:
+    model:
+      chat: ${VISION_CHAT_PROVIDER:none}
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
+    openai:
+      api-key: ${GPT_API_KEY:${OPENAI_API_KEY:}}
+      chat:
+        api: responses
+      responses:
+        model: ${VISION_OPENAI_MODEL:gpt-6.1-terra}
+        max-output-tokens: 700
+  servlet:
+    multipart:
+      max-file-size: 4MB
+      max-request-size: 5MB
+      file-size-threshold: 4MB

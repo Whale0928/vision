@@ -1,0 +1,15 @@
+**
+!springboot/
+!springboot/gradlew
+!springboot/build.gradle
+!springboot/settings.gradle
+!springboot/gradle/
+!springboot/gradle/**
+!springboot/src/
+!springboot/src/**
+!flowgram-demo/
+!flowgram-demo/**
+flowgram-demo/node_modules/
+flowgram-demo/dist/
+**/.env*
+**/.data/

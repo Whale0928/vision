@@ -24,3 +24,7 @@
 - 라이선스 출처: [공식 배포 디렉터리 LICENSE.txt](https://github.com/orioncactus/pretendard/blob/main/packages/pretendard/dist/LICENSE.txt)
 
 공식 라이선스에 포함된 Kil Hyung-jin, Adobe, The Inter Project Authors, The M+ FONTS Project Authors의 저작권 고지와 Reserved Font Name을 전문에 보존한다.
+
+## Glenfiddich 12년 샘플 사진
+
+`flowgram-demo/public/sample.jpg`는 Blueye가 공개한 사진 원본이다. [Wikimedia Commons 원본](https://commons.wikimedia.org/wiki/File:Bottle_of_Glenfiddich_12yo.jpg) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)

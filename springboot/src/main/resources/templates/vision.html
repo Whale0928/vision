@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Vision · 사진으로 제품 찾기</title>
+  <link rel="stylesheet" th:href="@{/vision-assets/assets/vision.css}">
+  <script type="module" th:src="@{/vision-assets/assets/vision.js}"></script>
+</head>
+<body>
+  <div id="root" th:attr="data-asset-base=@{/vision-assets/},data-run-log=@{/vision/runs},data-analyze=@{/vision/analyze},data-progress=@{/vision/progress},data-history=@{/vision/history}"></div>
+</body>
+</html>

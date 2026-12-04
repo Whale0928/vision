@@ -1,11 +1,12 @@
 # Whisky Vision Pilot
 
-위스키 병 이미지를 업로드하면 GPT Vision으로 라벨을 분석하고, 제품 식별 결과와 단계별 처리 시간을 보여주는 FastAPI 기반 파일럿입니다.
+모바일에서 술병 사진을 찍으면 OpenAI Vision이 라벨을 읽고 BottleNote 제품 링크를 찾습니다. 실행 화면은 단계별 처리 시간과 결과를 보여줍니다. 공유 히스토리에서 사진과 분석 상세를 다시 볼 수 있습니다.
 
-저장소는 구현별 폴더로 나뉩니다.
+현재 데모의 서버는 `springboot/`에, 모바일 화면은 `flowgram-demo/`에 있습니다. Docker Compose, 개발 DB 설정, 실행 로그 위치는 [Vision 데모 실행 가이드](flowgram-demo/README.md)에 정리했습니다.
 
-- `python/`: 현재 동작하는 FastAPI 구현과 웹 UI입니다. 아래 실행·Docker·테스트 명령은 모두 `python/`에서 실행합니다.
-- `springboot/`: Spring Boot로 옮기기 위해 초기화한 Gradle 프로젝트입니다. 아직 기능이 없습니다.
+## Python 파일럿
+
+`python/`에는 초기 FastAPI 구현과 웹 UI가 있습니다. 이 절의 실행, Docker, 테스트 명령은 Python 구현에 적용합니다.
 
 ## 주요 기능
 
