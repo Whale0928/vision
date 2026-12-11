@@ -3,7 +3,6 @@ package app.vision.service;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
@@ -76,9 +75,7 @@ public class VisionAnalysisService {
 		if (!readable) {
 			return result(runId, 200, EMPTY_MATCH, request, response, null, decision, null);
 		}
-		String query = String.join(" ", Objects.toString(label.englishName(), ""), Objects.toString(label.koreanName(), ""),
-			Objects.toString(label.visibleText(), "")).strip();
-		var search = catalog.searchCriteria(query.substring(0, Math.min(480, query.length())));
+		var search = catalog.searchCriteria(label);
 		try {
 			var match = catalog.lookup(runId, search);
 			return result(runId, 200, match, request, response, search, decision, null);

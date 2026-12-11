@@ -38,6 +38,18 @@ public record AnalysisResult(int status, ProductMatch match, Workflow workflow, 
 	public record Usage(Integer inputTokens, Integer outputTokens, Integer totalTokens) {
 	}
 
-	public record Search(String query, List<String> normalizedTerms, List<String> queryTerms) {
+	public record Search(String query, List<String> normalizedTerms, List<String> queryTerms, List<String> nameTerms,
+		Integer ageYears, SearchEvidence evidence) {
+		public Search(String query, List<String> normalizedTerms, List<String> queryTerms) {
+			this(query, normalizedTerms, queryTerms, null, null, null);
+		}
+	}
+
+	public record SearchEvidence(List<String> editionTerms, String batchNumber, String caskNumber, boolean conflicting,
+		List<String> caskTerms, List<String> releaseTerms, Integer vintageYear) {
+		public SearchEvidence {
+			caskTerms = caskTerms == null ? List.of() : List.copyOf(caskTerms);
+			releaseTerms = releaseTerms == null ? List.of() : List.copyOf(releaseTerms);
+		}
 	}
 }
